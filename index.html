@@ -546,6 +546,34 @@ body { position: relative; }
   #tuneBtn:hover { background: var(--sea-soft); }
 }
 </style>
+<style id="wave3d-css">
+/* The 3D wave on the Today tab (code in wave3d/) */
+.w3d { padding: 0; overflow: hidden; }
+.w3d-stage { position: relative; aspect-ratio: 16 / 9; max-height: 74vh; width: 100%; background: linear-gradient(#8fb4cf 0 42%, #14505f 42% 100%); overflow: hidden; color: #fff; }
+.w3d-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; } .w3d-stage canvas.grab { cursor: grabbing; }
+.w3d-stage canvas:focus-visible { outline: 3px solid var(--sea); outline-offset: -3px; }
+.w3d [hidden] { display: none !important; }
+.w3d-mark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .w3d-mark path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 1px 2px rgba(0, 20, 30, .6)); }
+.w3d-mark rect { fill: rgba(8, 28, 38, .72); } .w3d-mark text { fill: #fff; font: 600 13px var(--font-data); dominant-baseline: central; transform: translate(8px, 12.5px); }
+.w3d-cap { position: absolute; left: 14px; top: 12px; display: grid; gap: 1px; pointer-events: none; padding: 7px 13px; border-radius: 14px; background: rgba(8, 28, 38, .55); } .w3d-cap b { font: 600 1.02rem var(--font-display); } .w3d-cap span { font-size: .84rem; opacity: .94; }
+.w3d-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; flex: none; } .w3d-ic svg { width: 24px; height: 24px; }
+.w3d-big { position: absolute; right: 12px; top: 12px; background: rgba(8, 28, 38, .55); color: #fff; }
+.w3d-reset { position: absolute; right: 12px; bottom: 12px; border: 0; border-radius: 999px; padding: 9px 15px; background: rgba(8, 28, 38, .66); color: #fff; font: 500 .86rem var(--font-body); cursor: pointer; }
+.w3d-msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: linear-gradient(#54809b 0 42%, #0f4351 42% 100%); } .w3d-msg p { margin: 0; max-width: 40ch; font: 600 1.05rem var(--font-display); } .w3d-msg button { border: 0; border-radius: 999px; padding: 10px 18px; font: 600 .92rem var(--font-body); background: #fff; color: #0b2530; cursor: pointer; }
+.w3d-bar { display: flex; align-items: flex-start; gap: 14px; padding: 14px 18px 4px; } .w3d-play { background: var(--ink); color: var(--surface); }
+.w3d-track { flex: 1; min-width: 0; } .w3d-track input { width: 100%; margin: 0; height: 24px; accent-color: var(--sea); display: block; cursor: pointer; }
+.w3d-chap { display: flex; gap: 3px; margin-top: 3px; } .w3d-chap button { min-width: 0; border: 0; background: none; color: var(--ink-2); font: 500 .8rem var(--font-body); padding: 5px 2px; text-align: left; cursor: pointer; white-space: nowrap; border-top: 3px solid var(--line); } .w3d-chap button[aria-current="true"] { color: var(--ink); font-weight: 600; border-color: var(--sea); }
+.w3d-slow { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 14px; font: 500 .88rem var(--font-body); cursor: pointer; white-space: nowrap; } .w3d-slow[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.w3d-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px; padding: 10px 18px 6px; } .w3d-opts .runseg { margin: 0; flex-wrap: wrap; gap: 5px; } .w3d-opts .runseg button { padding: 6px 12px; } .w3d-h { font-size: .9rem; color: var(--ink-2); display: inline-flex; align-items: center; gap: 8px; } .w3d-h select { font: 500 .9rem var(--font-body); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.w3d-note { margin: 0; padding: 4px 20px; font-size: .88rem; } .w3d-real { padding: 6px 20px 16px; font-size: .9rem; } .w3d-real summary { cursor: pointer; font-weight: 500; padding: 4px 0; } .w3d-real p { margin: 8px 0 0; max-width: 72ch; color: var(--ink-2); } .w3d-real b { color: var(--ink); }
+.w3d.w3d-full { position: fixed; inset: 0; z-index: 1000; border-radius: 0; display: flex; flex-direction: column; background: var(--surface); padding-bottom: env(safe-area-inset-bottom); } .w3d-full .w3d-stage { flex: 1; aspect-ratio: auto; max-height: none; min-height: 0; } .w3d-full .w3d-stage canvas { touch-action: none; } .w3d-full .w3d-note, .w3d-full .w3d-real { display: none; } .w3d-full .w3d-opts { padding-bottom: 14px; }
+@media (max-height: 480px) { .w3d-full .w3d-chap { display: none; } .w3d-full .w3d-bar { padding: 6px 14px 0; align-items: center; } .w3d-full .w3d-opts { padding: 4px 14px 8px; } }
+.w3d-lock, .w3d-lock body { overflow: hidden; } .w3d-lock .tabs { visibility: hidden; }
+@media (max-width: 760px) {
+  .w3d-stage { aspect-ratio: 4 / 4.6; } .w3d-cap { left: 10px; top: 10px; } .w3d-bar { padding: 12px 12px 2px; gap: 10px; } .w3d-opts { padding: 8px 12px 4px; gap: 8px; } .w3d-opts .runseg { gap: 5px; } .w3d-opts .runseg button { padding: 9px 12px; font-size: .86rem; } .w3d-chap button { font-size: .72rem; min-width: max-content; } .w3d-slow { padding: 9px 11px; } .w3d-note, .w3d-real { padding-inline: 14px; }
+  .w3d-full .w3d-stance, .w3d-full .w3d-h { display: none; }
+}
+</style>
 </head>
 <body>
 <div class="sky" id="sky" aria-hidden="true"></div>
@@ -593,6 +621,11 @@ body { position: relative; }
       <div class="panel minimap"><svg id="miniMap" role="group" aria-label="Map of the breaks. Tap one to select it."></svg></div>
     </section>
     </div>
+
+    <section aria-label="3D wave at Tourmaline">
+      <div class="sechead"><h2>Your wave at Tourmaline</h2><p class="muted">Paddle into it and ride it, at the size it is for the hour you pick. Drag the picture to look around.</p></div>
+      <div class="panel w3d" id="wave3d"><div class="w3d-stage"><div class="w3d-msg"><p>Loading the 3D wave…</p></div></div></div>
+    </section>
 
 
     <section aria-label="Next 24 hours" class="stripsec">
@@ -964,9 +997,9 @@ function pierHour(pier, t0, t1) {
   return { mph: sp / n, dir: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, gust: g || null, n };
 }
 async function loadWind() {
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${REGION.lat}&longitude=${REGION.lon}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m&wind_speed_unit=mph&temperature_unit=fahrenheit&timeformat=unixtime&timezone=GMT&forecast_days=4`;
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${REGION.lat}&longitude=${REGION.lon}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,cloud_cover_low,cloud_cover_mid,cloud_cover_high&wind_speed_unit=mph&temperature_unit=fahrenheit&timeformat=unixtime&timezone=GMT&forecast_days=4`;
   const j = await getJSON(u); const h = j.hourly, out = {};
-  h.time.forEach((t, i) => { out[t * 1000] = { mph: h.wind_speed_10m[i], dir: h.wind_direction_10m[i], gust: h.wind_gusts_10m[i], tempF: h.temperature_2m[i] }; });
+  h.time.forEach((t, i) => { out[t * 1000] = { mph: h.wind_speed_10m[i], dir: h.wind_direction_10m[i], gust: h.wind_gusts_10m[i], tempF: h.temperature_2m[i], clouds: h.cloud_cover_low && h.cloud_cover_low[i] != null ? { low: h.cloud_cover_low[i], mid: h.cloud_cover_mid[i], high: h.cloud_cover_high[i] } : null }; });
   return out;
 }
 async function loadNWS() {
@@ -1156,7 +1189,7 @@ function ratingClass(r) {
 }
 
 /* ---------- state ---------- */
-let HOURS_DATA = [], HILO = [], BUOY = null, RAWNOW = null, CAL = 1, selected = 0, startMs = 0, liveCount = 0;
+let W3D_SAMPLE = false, HOURS_DATA = [], HILO = [], BUOY = null, RAWNOW = null, CAL = 1, selected = 0, startMs = 0, liveCount = 0;
 let FEEDS = null, PIER = null, PIERNOW = null, BIAS = null, CAL2 = null;
 /* Self-correction: how the saved forecasts compared with the buoy over the last 30 days, by how far ahead the forecast was.
    ratio above 1 means the forecast ran small. Needs 40 comparisons before it is used. */
@@ -1270,8 +1303,9 @@ async function loadAll() {
     for (let j = 1; j <= 6; j++) { const pv = i - j >= 0 ? HOURS_DATA[i - j] && { mph: HOURS_DATA[i - j].mph, dir: HOURS_DATA[i - j].windDir } : windPast(t0 - j * HOUR); if (!pv || pv.mph == null) break; past.push({ mph: pv.mph, dir: pv.dir }); }
     HOURS_DATA.push({ t: t0, hs, period: sw.period, dir: sw.dir, off, offChop, cdip: near, spread: b2 && wA ? Math.abs(wA - wB) / ((wA + wB) / 2) : null, modelA: wA, modelB: wB,
       srcNote: cdip ? "" : src === "marine" ? "" : "the main wave sources did not load",
-      mph: wd.mph, windDir: wd.dir, gust: wd.gust, windSrc, past, tempF: wd.tempF, sky: wd.sky, tide: tideH[t0] != null ? tideH[t0] : null, tideNext: tideH[t0 + HOUR] });
+      mph: wd.mph, windDir: wd.dir, gust: wd.gust, windSrc, past, tempF: wd.tempF, sky: wd.sky, clouds: wind && wind[t0] ? wind[t0].clouds : null, tide: tideH[t0] != null ? tideH[t0] : null, tideNext: tideH[t0 + HOUR] });
   }
+  W3D_SAMPLE = usedSample.has("swell");
   if (!BUOY) { BUOY = Object.assign({ sample: true }, sample.buoy); usedSample.add("buoy"); }
   const live = liveCount > 0;
   const chip = document.getElementById("modeChip"), txt = document.getElementById("modeText"), ban = document.getElementById("banner");
@@ -2214,7 +2248,7 @@ const fmtIn = i => `${Math.floor(i / 12)}′${i % 12}″`;
   const sel = $("heightSel"); let o = "";
   for (let i = 54; i <= 80; i++) o += `<option value="${i}"${i === heightIn ? " selected" : ""}>${fmtIn(i)}</option>`;
   sel.innerHTML = o;
-  sel.onchange = () => { heightIn = +sel.value; store.set("waive.heightIn", heightIn); };
+  sel.onchange = () => { heightIn = +sel.value; store.set("waive.heightIn", heightIn); w3dUpdate(); };
 })();
 const SIM_D0 = 1; // assumed water depth (ft) where the surfer stands at a 0 ft tide
 let poseKey = ["lie", "ride"].includes(store.get("waive.pose")) ? store.get("waive.pose") : "stand";
@@ -2287,8 +2321,8 @@ function renderOcean() {
 }
 
 /* ---------- wiring ---------- */
-function select(i) { selected = clamp(i, 0, SCORED.length - 1); renderNow(); renderReality(); renderTimeline(); renderCompass(); renderMap(); renderMini(); renderStrip(); buildSeq(); }
-function refresh() { rescore(); renderNow(); renderReality(); renderScorecard(); renderToday(); renderDays(); renderTimeline(); renderCompass(); renderMap(); renderMini(); renderStrip(); buildSeq(); }
+function select(i) { selected = clamp(i, 0, SCORED.length - 1); renderNow(); renderReality(); renderTimeline(); renderCompass(); renderMap(); renderMini(); renderStrip(); buildSeq(); w3dUpdate(); }
+function refresh() { rescore(); renderNow(); renderReality(); renderScorecard(); renderToday(); renderDays(); renderTimeline(); renderCompass(); renderMap(); renderMini(); renderStrip(); buildSeq(); w3dUpdate(); }
 
 renderBoards(); renderTune();
 /* ---------- map ---------- */
@@ -2680,10 +2714,33 @@ renderTheme(); applyLook(); setInterval(applyLook, 300000);
   const paint = () => { seg.innerHTML = [["stand", "Standing"], ["lie", "Lying on board"], ["ride", "Riding"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${poseKey === k}">${l}</button>`).join(""); seg.querySelectorAll("button").forEach(b => b.onclick = () => { poseKey = b.dataset.k; store.set("waive.pose", poseKey); paint(); }); };
   paint();
 })();
+/* ---------- the 3D wave on the Today tab. The heavy code is only downloaded when you scroll to it. ---------- */
+let stanceKey = store.get("waive.stance") === "goofy" ? "goofy" : "regular", W3D = null;
+const w3dClouds = h => { // share of sky covered, 0 to 1, by low cloud and by mid or high cloud
+  if (h.clouds) return { low: h.clouds.low / 100, high: Math.max(h.clouds.high, h.clouds.mid * 0.8) / 100, known: true };
+  const s = String(h.sky || "").toLowerCase(), known = !!s;
+  if (/fog|overcast|^cloudy|rain|shower|drizzle/.test(s)) return { low: 0.95, high: 0.6, known }; if (/mostly cloudy/.test(s)) return { low: 0.6, high: 0.5, known }; if (/partly|scattered/.test(s)) return { low: 0.3, high: 0.4, known }; if (/mostly (sunny|clear)/.test(s)) return { low: 0.12, high: 0.3, known }; if (/sunny|clear/.test(s)) return { low: 0, high: 0.05, known }; return { low: 0.15, high: 0.3, known: false };
+};
+const w3dApi = {
+  conditions() {
+    const h = atSpot("tourmaline", () => derive(HOURS_DATA[selected], spotProfile())), c = w3dClouds(h), when = selected === 0 ? "Right now" : `${fmtDay.format(new Date(h.t))}, ${hourLabel(h.t)}`;
+    const bits = [`${when} at Tourmaline`, `${mToFt(h.hs).toFixed(1)} ft swell every ${h.period ? h.period.toFixed(0) : "–"} seconds${h.dir != null ? " from the " + degToCompass(h.dir) : ""}`]; if (h.mph != null) bits.push(`${Math.round(h.mph)} mph wind${h.windDir != null && h.mph >= 1 ? " from the " + degToCompass(h.windDir) : ""}`);
+    return { t: selected === 0 ? Date.now() : h.t + HOUR / 2, now: selected === 0, faceFt: h.face || 0.1, setFt: h.setFace || 0.14, period: h.period, dir: h.dir, windDir: h.windDir == null ? 290 : h.windDir, mph: h.mph || 0, chopM: h.chop || 0, low: c.low, high: c.high, cloudsKnown: c.known, waterF: BUOY && BUOY.wtmpC != null ? BUOY.wtmpC * 9 / 5 + 32 : null, sample: W3D_SAMPLE, text: bits.join(", ") };
+  },
+  board() { const b = BOARDS[boardKey]; return { key: boardKey, lenFt: (b.len[0] + b.len[1]) / 2, widthFt: b.width }; },
+  height: () => heightIn, setHeight(v) { heightIn = v; store.set("waive.heightIn", v); $("heightSel").value = v; w3dUpdate(); },
+  stance: () => stanceKey, setStance(k) { stanceKey = k; store.set("waive.stance", k); }, fmtIn, load: k => store.get(k), save: (k, v) => store.set(k, v),
+};
+function w3dUpdate() { if (W3D && HOURS_DATA.length) W3D.update(); }
+function w3dInit() {
+  const box = $("wave3d"); if (!box || box.dataset.on) return; box.dataset.on = 1;
+  const io = new IntersectionObserver(es => { if (!es.some(e => e.isIntersecting)) return; io.disconnect(); import("./wave3d/wave3d.js").then(m => m.mount(box, w3dApi)).then(w => { W3D = w; }).catch(err => { console.warn("3D wave:", err); box.innerHTML = `<p class="muted" style="padding:24px">The 3D wave couldn't load. Reload the page to try again.</p>`; }); }, { rootMargin: "350px" });
+  io.observe(box);
+}
 const SCORE_READY = loadScorecard();
 loadAll().then(() => {
   $("simPlay").textContent = sim.playing ? "Pause" : "Play";
-  refresh(); renderSources(); requestAnimationFrame(loop);
+  refresh(); renderSources(); requestAnimationFrame(loop); w3dInit();
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { renderNow(); renderTimeline(); });
 </script>

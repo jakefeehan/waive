@@ -13,6 +13,15 @@ Go to https://jakefeehan.github.io/waive on any phone or computer. It pulls live
 - A clickable map of the Pacific Beach breaks (Tourmaline, Law Street, Diamond Street, Crystal Pier, Pacific Beach Drive) with each break's rating and surf size for the selected hour.
 - A table showing which data sources loaded.
 
+## The 3D wave
+The Today tab has a 3D wave for Tourmaline, drawn at the size in the forecast. The code is in `wave3d/` and downloads when that part of the page is on screen or close to it. On a computer that can be right after the forecast loads, and on a phone it's after you scroll.
+- `wave3d.js` has the buttons and movie controls. `engine.js` puts the scene together. `sea.js`, `water.js`, `sky.js`, `shore.js` and `spray.js` draw the ocean, and `rig.js`, `surfer.js` and `movie.js` do the surfer and the ride.
+- `light.js` traces bounced light and the light in haze and spray. `body.js` is the simple version of the surfer that the light rays see.
+- `wave.bin` is the shape and speed of a breaking wave from our own water simulation (`scripts/wave3d/wavesim.cpp`, turned into the table by `scripts/wave3d/make-wave.mjs`; the commands are at the top of each file). It takes about ten minutes to rerun and isn't needed to run the site.
+- To compare with a feature off, add `?w3doff=` and any of `rays,poly,pbr,gi,procedural,clouds,fluid,air` to the address.
+- `surfer.bin` is our own model, made by `scripts/wave3d/make-surfer.mjs`. The only outside code is three.js (MIT license, in `wave3d/vendor/`).
+- It needs a web server to run (opening `index.html` as a file won't load it).
+
 ## Free data sources
 | Source | Used for | Notes |
 |---|---|---|
