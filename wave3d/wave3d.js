@@ -1,6 +1,7 @@
 // The 3D wave on the Today tab: buttons, movie controls, looking around, and keeping it smooth on slower devices.
 // index.html calls mount(box, api) the first time the section scrolls into view.
 import { Engine, TIERS } from "./engine.js";
+import { breakWords } from "./break.js";
 
 const FT = 0.3048, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), VIEWS = [["eyes", "Your eyes"], ["behind", "Behind you"], ["side", "From the side"]];
 const ICON = { play: '<path d="M8 5.5v13l11-6.500z" fill="currentColor"/>', pause: '<path d="M8 5.500v13M16 5.500v13" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/>', again: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4.500v3.800h3.800" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>', big: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>', close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>' };
@@ -30,9 +31,10 @@ const HTML = `
 <details class="w3d-real"><summary>How real is this?</summary>
   <p><b>From the forecast:</b> the wave's height, period and direction, the wind and chop, the clouds, where the sun is, and the wetsuit for today's water temperature. The surfer is your height on your board, so what you see next to the wave is to scale.</p>
   <p><b>The breaking wave:</b> its shape and the speed of its water come from a real water simulation of a wave running up a gentle reef until it breaks. That was run ahead of time on a computer, because it takes far too long to run in a web page. What you see is its result, stretched to today's wave size.</p>
+  <p><b>How it breaks:</b> this follows the wave's rating at Tourmaline, taken for the board that suits it best, so picking another board doesn't change the ocean. In good conditions the wave peels left or right at a speed a surfer can keep up with. In fair conditions it has faster sections to race. In poor conditions a long wall comes down almost at once, which surfers call a close-out. Size, tide, wind and swell change how that looks. The speeds come from published surf research.</p>
   <p><b>Worked out live on your device:</b> rays of light are traced through the water for reflections, the color of the wave and the glow at the lip. Light is also traced as it bounces between the water, the board and the surfer, and as it passes through clouds, haze and spray. Foam is carried by a fluid simulation running on the water's surface.</p>
   <p><b>Simplified so it runs smoothly:</b> the simulation is a slice through the wave, and the 3D wave is that slice repeated along its length at different moments. The rays see a simpler version of the surfer. Bounced light is traced only around the surfer and the wave, and estimated on shore. The lumps in the whitewater and the drops of spray are generated, not simulated.</p>
-  <p><b>Not measured:</b> the exact reef under the wave, which way each wave peels (it is a guess from the swell direction), other surfers, and the buildings on shore, which are made up. The coastline itself follows the real one.</p>
+  <p><b>Not measured:</b> the exact reef under the wave. How and which way it breaks is an estimate from the rating, wind, tide, swell and that research, so a real wave can do something else. Also not measured: other surfers, and the buildings on shore, which are made up. The coastline itself follows the real one.</p>
 </details>`;
 
 export async function mount(box, api) {
@@ -42,15 +44,17 @@ export async function mount(box, api) {
   const st = { view: "side", size: "set" }; { const v = api.load("waive.view3d"); if (VIEWS.some(x => x[0] === v)) st.view = v; }
   const phone = matchMedia("(max-width: 760px)").matches || matchMedia("(pointer: coarse)").matches, weak = (navigator.deviceMemory || 8) <= 3; let tier = weak ? "low" : phone ? "mid" : "high";
   const say = (t, retry) => { msg.hidden = !t; if (t) msgP.textContent = t; msgB.hidden = !retry; };
-  let C = api.conditions();
+  // developer switches: ?w3dq=0..10 forces how good the wave is, ?w3dside=left or right forces which way it breaks
+  const ask = new URLSearchParams(location.search), force = ask.get("w3dq"), side = { left: -1, right: 1 }[ask.get("w3dside")], read = () => { const c = api.conditions(); if (force != null && force !== "" && isFinite(force)) c.brk = Object.assign({}, c.brk, { quality: clamp(+force, 0, 10), forced: true }); if (side) c.brk = Object.assign({}, c.brk, { peel: side }); return c; };
+  let C = read();
   const board = () => { const b = api.board(); return { key: b.key, len: b.lenFt * FT, width: b.widthFt * FT }; };
 
   async function start() {
     say("Building your wave…"); cancelAnimationFrame(raf); raf = 0; if (e) { try { e.dispose(); } catch (x) {} e = null; const n = cv.cloneNode(); cv.replaceWith(n); cv = n; } wire();
     const t = document.createElement("canvas").getContext("webgl2"); if (!t) { dead = true; say("This browser can't show 3D graphics (it needs WebGL 2). The rest of the forecast works as normal."); return; } const lose = t.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
-    try { e = await Engine.create(cv, { view: st.view, size: st.size, heightIn: api.height(), goofy: api.stance() === "goofy", tier, board: board(), off: (new URLSearchParams(location.search).get("w3doff") || "").split(",").filter(Boolean) }); }
+    try { e = await Engine.create(cv, { view: st.view, size: st.size, heightIn: api.height(), goofy: api.stance() === "goofy", tier, board: board(), off: (ask.get("w3doff") || "").split(",").filter(Boolean) }); }
     catch (x) { console.warn("3D wave:", x); dead = true; say("The 3D wave couldn't start on this device. The rest of the forecast works as normal.", true); return; }
-    dead = false; e.setConditions(C); fit(); if (calm) e.seek(e.movie.tRide + 3.4); chapters(); paint(); draw(0); say(""); times = []; settled = 0; kick();
+    dead = false; e.setConditions(C); fit(); if (calm) e.seek(Math.min(e.movie.tRide + 3.4, e.movie.tHit + 0.5)); chapters(); paint(); draw(0); say(""); times = []; settled = 0; kick();
   }
   function wire() {
     cv.addEventListener("webglcontextlost", ev => { ev.preventDefault(); dead = true; cancelAnimationFrame(raf); raf = 0; say("The 3D wave stopped because the graphics chip was needed elsewhere.", true); });
@@ -86,6 +90,11 @@ export async function mount(box, api) {
   function chapters() { const m = e.movie; chap.innerHTML = m.chapters.map((c, i) => `<button type="button" style="flex:${((m.chapters[i + 1] ? m.chapters[i + 1][1] : m.dur) - c[1]).toFixed(2)} 1 0">${c[0]}</button>`).join(""); draw.s = -1; chap.querySelectorAll("button").forEach((b, i) => b.onclick = () => { e.seek(e.movie.chapters[i][1] + 0.02); poke(); }); }
   function setPlay(v) { playing = v; play.innerHTML = svg(v ? "pause" : "play"); play.setAttribute("aria-label", v ? "Pause" : "Play"); times = []; kick(); }
   const toggle = () => { if (!playing && e && e.t >= e.movie.dur - 0.05) e.seek(0); setPlay(!playing); };
+  // a good wave can still be wrong for the board you picked, and the other way round: say so, because the wave is drawn the same either way
+  function boardFit() {
+    const b = C.brk, B = api.board(); if (!b || b.mine == null || b.forced || b.quality < 5 || b.quality - b.mine < 2) return ""; const why = C.faceFt < B.likes[0] ? "small" : C.faceFt > B.likes[1] ? "big" : "";
+    const who = B.skill === "intermediate" ? `your ${B.name}` : `${B.skill === "advanced" ? "an" : "a"} ${B.skill} surfer on a ${B.name}`; return `${b.quality >= 7 ? "Good" : "Decent"} wave, but ${why ? `${why} for ${who}` : `not the best match for ${who}`}.`;
+  }
   function paint() {
     const ft = st.size === "set" ? C.setFt : C.faceFt, f = x => x.toFixed(1), r = ft * 12 / api.height();
     seg(".w3d-views", VIEWS, st.view, k => { st.view = k; api.save("waive.view3d", k); if (e) e.set("view", k); reset.hidden = true; paint(); poke(); });
@@ -94,7 +103,7 @@ export async function mount(box, api) {
     const h = q(".w3d-h select"); if (!h.length) for (let i = 54; i <= 80; i++) h.add(new Option(api.fmtIn(i), i)); h.value = api.height(); h.onchange = () => api.setHeight(+h.value);
     q(".w3d-cap b").textContent = `${st.size === "set" ? "Set wave" : "Typical wave"}, ${f(ft)} ft`; const rel = r < 0.2 ? "ankle high on you" : r < 0.34 ? "knee high on you" : r < 0.47 ? "thigh high on you" : r < 0.6 ? "waist high on you" : r < 0.74 ? "chest high on you" : r < 0.87 ? "shoulder high on you" : r < 1.08 ? "about as tall as you" : `${r.toFixed(1)} times your height`;
     q(".w3d-cap span").textContent = rel; cv.setAttribute("aria-label", `3D wave at Tourmaline, ${f(ft)} feet, ${rel}. ${C.text}. Drag or use the arrow keys to look around, space to play or pause.`);
-    const n = [C.text + "."]; if (C.sample) n.push("These are made-up sample numbers because the live wave forecast didn't load."); if (ft * FT < 0.25) n.push("That is almost flat, so it is drawn a little bigger than it is."); if (e && e.borrowed) n.push(C.now ? "It's dark right now, so this uses morning light." : "It's dark at that hour, so this uses morning light."); if (!C.cloudsKnown) n.push("The cloud forecast didn't load, so the clouds are a guess."); note(n.join(" "));
+    const n = [C.text + "."], P = e && e.sea && e.sea.plan; if (P) n.push(breakWords(P)); const fit = boardFit(); if (fit) n.push(fit); if (C.sample) n.push("These are made-up sample numbers because the live wave forecast didn't load."); if (ft * FT < 0.25) n.push("That is almost flat, so it is drawn a little bigger than it is."); if (e && e.borrowed) n.push(C.now ? "It's dark right now, so this uses morning light." : "It's dark at that hour, so this uses morning light."); if (!C.cloudsKnown) n.push("The cloud forecast didn't load, so the clouds are a guess."); note(n.join(" "));
   }
   play.onclick = toggle; range.oninput = () => { scrub = true; if (e) { e.seek(range.value * e.movie.dur, true); poke(); } }; range.onchange = () => { scrub = false; if (e) { e.seek(range.value * e.movie.dur); poke(); } };
   slowB.onclick = () => { slow = !slow; slowB.setAttribute("aria-pressed", slow); }; reset.onclick = () => { e.yaw = e.pitch = 0; e.zoom = 1; reset.hidden = true; poke(); }; msgB.onclick = () => start();
@@ -105,7 +114,7 @@ export async function mount(box, api) {
   setFull(false); setPlay(playing); paint(); await start();
   return {
     /** the forecast, the hour, the board, the height or the stance changed on the page */
-    update() { C = api.conditions(); if (e && !dead) { const b = board(), o = e.o; if (JSON.stringify(o.board) !== JSON.stringify(b)) o.board = b; o.heightIn = api.height(); o.goofy = api.stance() === "goofy"; e.setConditions(C); chapters(); } paint(); poke(); },
+    update() { C = read(); if (e && !dead) { const b = board(), o = e.o; if (JSON.stringify(o.board) !== JSON.stringify(b)) o.board = b; o.heightIn = api.height(); o.goofy = api.stance() === "goofy"; e.setConditions(C); chapters(); } paint(); poke(); },
     get engine() { return e; }, get state() { return { playing, tier, seen, dead, w: e && e.w, h: e && e.h, budget: e && e.budget, fps: box.dataset.fps }; }, pause: () => setPlay(false), play: () => setPlay(true)
   };
 }

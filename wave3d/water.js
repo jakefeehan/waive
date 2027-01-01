@@ -49,21 +49,24 @@ const POINT_GLSL = /* glsl */`
 uniform float uZ0; uniform sampler2D tN2;
 struct SP { vec3 p; float foam, ph, s; };
 SP seaPoint(float u, float o, float z, float lod) {
-  SP r; float ze = seaZeta(z, uT), ph = seaPhase(ze), A = seaAmp(ze, uT), xc = seaCrestX(z, uT);
+  SP r; float ze = seaZeta(z, uT), ph = seaPhase(ze), A = seaAmp(ze, uT, z), xc = seaCrestX(z, uT);
   float br = smoothstep(1.15, 2.2, ph), j = textureLod(tN2, vec2(z / (5.5 * uH) + 0.13, uT * 0.05), 3.0).r - 0.5, j2 = textureLod(tN2, vec2(z / (1.7 * uH), uT * 0.16 + 0.4), 3.0).r - 0.5;
   ph += br * (j * 1.7 + j2 * 1.1); ph = clamp(ph, 0.0, 5.0);
   vec3 t = seaTab(u, ph); float x = xc + uH * t.x;
   if (u <= 0.0) x -= o; if (u >= 1.0) x = mix(x, max(x + 1.0, 14.0), o);
   vec2 bg = seaBg(x, z, uT); float y = uH * A * t.y + bg.x, f = max(t.z, bg.y);
+  // wind on the face: the lip crumbles in patches before its turn
+  if (uCrumb > 0.01) f = max(f, 0.9 * smoothstep(0.62 - 0.22 * uCrumb, 0.80 - 0.18 * uCrumb, textureLod(tN2, vec2(z / (6.5 * uH) + 0.37, uT * 0.035), 2.5).r) * uCrumb * smoothstep(0.50, 0.92, ph) * smoothstep(-1.1, -0.2, t.x) * (1.0 - smoothstep(0.08, 0.50 + 0.2 * uCrumb, t.x)));
   // chop, flattened a little on the steep face and right around the board
   float cd = length(vec2(x, z) - uCalmAt.xy), calm = 1.0 - uCalm * exp(-cd * cd / (uCalmAt.z * uCalmAt.z)), sh = smoothstep(2.0, -14.0, x);
   float c0 = textureLod(tC0, vec2(x, z) / TL.x, max(0.0, lod - 2.2)).x, c1 = textureLod(tC1, vec2(x, z) / TL.y, max(0.0, lod)).x;
   y += (c0 + c1) * calm * sh * (1.0 - 0.6 * f);
   // whitewater: churning lumps that roll forward down the front
   if (f > 0.01) {
-    float arc = u * 9.0 * uH; vec2 q = vec2(z, arc - uT * uC * 0.55) ; float a1 = textureLod(tN2, q / (4.6 * uH) + vec2(uT * 0.03, 0.0), 4.0).g, a2 = textureLod(tN2, q.yx / (2.1 * uH) + vec2(0.0, uT * 0.07), 3.6).g, a3 = textureLod(tN2, q / (0.95 * uH) - vec2(uT * 0.05, 0.0), 3.0).g;
-    float n = (a1 - 0.42) * 0.95 + (a2 - 0.42) * 0.50 + (a3 - 0.42) * 0.22, m = f * f * smoothstep(0.0, 0.5, f), front = smoothstep(-0.9, 0.35, t.x);
-    vec2 d = normalize(vec2(0.35 + 0.75 * front, 1.0)); float am = uH * m * mix(0.13, 0.50, front) * n; x += d.x * am; y += d.y * am;
+    vec2 q = vec2(z, uH * (t.x - 0.7 * t.y) + uT * uC * 0.16); float a1 = textureLod(tN2, q / (4.6 * uH) + vec2(uT * 0.02, 0.0), 4.6).g, a2 = textureLod(tN2, q.yx / (2.7 * uH) + vec2(0.0, uT * 0.05), 4.5).g, a3 = textureLod(tN2, q / (1.6 * uH) - vec2(uT * 0.04, 0.0), 4.4).g;
+    vec3 ra = smoothstep(0.18, 0.72, vec3(a1, a2, a3)); // rounded tops, like cauliflower. Nothing finer than the mesh can carry: the shader adds the small bubbles
+    float n = (ra.x - 0.45) * 0.52 + (ra.y - 0.45) * 0.36 + (ra.z - 0.45) * 0.17, m = f * f * smoothstep(0.0, 0.5, f), front = smoothstep(-0.9, 0.35, t.x);
+    vec2 d = normalize(vec2(0.10 + 0.55 * front * (1.0 - smoothstep(0.9, 2.0, t.x)), 1.0)); float am = uH * m * mix(0.26, 0.46, front) * n; x += d.x * am; y += d.y * am;
   }
   r.p = vec3(x, y, z); r.foam = f; r.ph = ph; r.s = (x - xc) / uH; return r;
 }
@@ -168,7 +171,7 @@ void main() {
   }
   if (F0 > 0.004) {
     // whitewater: lumps at two sizes plus a fine grain of bubbles, projected from above and from the front so nothing smears
-    float roll = uT * uC * 0.3, wy = smoothstep(0.25, 0.75, abs(Ng.y)) , sc = 1.15 * max(uH, 0.8); vec2 qa = lp, qb = vec2(P.z - fdsp.y * 0.5, P.y + roll); float lod = max(log2(max(fw / sc * 1024.0, 1.0)), 2.2), e = max(0.02, fw);
+    float roll = uT * uC * 0.3, wy = smoothstep(0.25, 0.75, abs(Ng.y)) , sc = 1.15 * max(uH, 0.8); vec2 qa = mix(lp, vec2(P.x - 0.86 * seaCrestX(P.z, uT), P.z) + (texture(tN2, P.zx / 9.0 + uT * 0.02).rg - 0.5) * 0.7, smoothstep(0.35, 0.8, foamV)), qb = vec2(P.z - fdsp.y * 0.5, P.y + roll); float lod = max(log2(max(fw / sc * 1024.0, 1.0)), 2.2), e = max(0.02, fw);
     #define LUMP(o) mix(textureLod(tN2, (qb + (o)) / sc, lod).g, textureLod(tN2, (qa.yx + (o)) / sc, lod).g, wy)
     float b0 = LUMP(vec2(0.0)), bx = LUMP(vec2(e, 0.0)), bz = LUMP(vec2(0.0, e)), gr = mix(textureLod(tN2, qb / 0.55, max(0.0, lod - 1.0)).a, textureLod(tN2, qa / 0.55, max(0.0, lod - 1.0)).a, wy), g2r = mix(textureLod(tN2, qb / 0.23, lod + 2.3).r, textureLod(tN2, qa / 0.23, lod + 2.3).r, wy);
     vec3 t1 = normalize(cross(Ng, vec3(1.0, 0.2, 0.0))), t2 = cross(t1, Ng); vec2 g = vec2(bx - b0, bz - b0) / e * sc * 0.15 + (vec2(gr, g2r) - vec2(0.42, 0.5)) * 0.55; vec3 Nf = normalize(Ng - t1 * g.x * 0.62 - t2 * g.y * 0.62);
@@ -228,7 +231,7 @@ class Foam {
       vec4 smp(sampler2D t, vec2 u) { vec2 e = min(u, 1.0 - u); return e.x < 0.0 || e.y < 0.0 ? vec4(0.0) : texture(t, u); }\n`;
     this.adv = new Pass(pre + `void main() { vec2 p = W(vUv), v0 = smp(tV, vUv + uShift).xy, u = vUv + uShift - v0 * uDt / uFW.z; vec2 v = smp(tV, u).xy; float ph, s, f = front(p, ph, s);
       vec2 q = p / 2.6 + vec2(0.0, uT * 0.23); float e = 0.02, a = texture(tN2, q).r, b = texture(tN2, q + vec2(e, 0.0)).r, c = texture(tN2, q + vec2(0.0, e)).r; vec2 curl = vec2(c - a, a - b) / e;
-      v += (vec2(uC * clamp(sim.x, 0.0, 1.1), uPeel * uVp * 0.06) + curl * uC * 0.30 - v) * (1.0 - exp(-uDt * 7.0 * f)); v += curl * uDt * 0.7 * smoothstep(0.1, 0.6, smp(tD, u).r);
+      v += (vec2(uC * clamp(sim.x, 0.0, 1.1), uVp * 0.06 * clamp(seaZeta(p.y + 0.5, uT) - seaZeta(p.y - 0.5, uT), -1.0, 1.0)) + curl * uC * 0.30 - v) * (1.0 - exp(-uDt * 7.0 * f)); v += curl * uDt * 0.7 * smoothstep(0.1, 0.6, smp(tD, u).r);
       vec2 d = p - uWk.xy; float w = exp(-dot(d, d) / 0.10) * uWk2.x; v += (uWk.zw * 0.35 + normalize(d + 1e-4) * uWk2.y) * w * uDt * 9.0; o = vec4(v * exp(-uDt * 0.55), 0.0, 0.0); }`, U);
     this.dv = new Pass(pre + `void main() { float l = texture(tV, vUv - vec2(PX, 0)).x, r = texture(tV, vUv + vec2(PX, 0)).x, b = texture(tV, vUv - vec2(0, PX)).y, t = texture(tV, vUv + vec2(0, PX)).y; o = vec4(0.5 * (r - l + t - b) / CELL, 0, 0, 0); }`, U);
     this.jc = new Pass(pre + `void main() { float l = texture(tP, vUv - vec2(PX, 0)).x, r = texture(tP, vUv + vec2(PX, 0)).x, b = texture(tP, vUv - vec2(0, PX)).x, t = texture(tP, vUv + vec2(0, PX)).x; o = vec4((l + r + b + t - texture(tDiv, vUv).x * CELL * CELL) * 0.25, 0, 0, 0); }`, U);

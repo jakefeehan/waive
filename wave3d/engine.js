@@ -10,7 +10,7 @@ import { Rig, sm, lerp, clamp } from "./rig.js";
 import { Surfer, loadBody, boardShape } from "./surfer.js";
 import { Movie } from "./movie.js";
 import { makeShore } from "./shore.js";
-import { makeSpray } from "./spray.js";
+import { makeSpray, bornTable } from "./spray.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), D = Math.PI / 180, FACING = 250, SHOREWARD = 70;
 // mesh: across the wave, out to sea, in to shore, along the wave (dense part), along the wave (each side), half-width of the dense part in metres
@@ -40,11 +40,11 @@ export class Engine {
   }
   async build() {
     const q = this.q = Object.assign({ off: this.off }, TIERS[this.o.tier], this.off.poly ? { mesh: [22, 10, 12, 26, 10, 18] } : {}), pause = () => new Promise(r => setTimeout(r, 0)); this.free(); const r = this.r;
-    this.noise = makeNoise(r, q.noise, q.noise3, this.off.procedural); await pause(); this.sky = new Sky(r, this.noise, q); this.sky.uniforms.uPBR.value = this.off.pbr ? 0 : 1; this.sky.cloud.uniforms.uBeams.value = this.off.air ? 0 : 1; this.sea = new Sea({ H: 1.2, T: 12, peel: 1 }, this.off.fluid); this.rig = new Rig();
+    this.noise = makeNoise(r, q.noise, q.noise3, this.off.procedural); await pause(); this.sky = new Sky(r, this.noise, q); this.sky.uniforms.uPBR.value = this.off.pbr ? 0 : 1; this.sky.cloud.uniforms.uBeams.value = this.off.air ? 0 : 1; this.sea = new Sea({ H: 1.2, T: 12 }, this.off.fluid); this.rig = new Rig();
     this.water = new Water(r, this.sea, this.sky, this.noise, this.rig.body, q); this.surfer = new Surfer(r, this.bodyGeo, this.rig, this.sky, this.noise, this.water.field); this.light = new Light(r, this.water, this.sky, this.rig, this.noise, q, this.off); this.air = new Air(r, this.water, this.sky, this.rig, this.noise, q); this.shore = makeShore(this.sky, this.noise, q); this.spray = makeSpray(this.sea, this.sky, q, this.water.field); this.post = new Post(r, this.noise, q);
     this.scene = new THREE.Scene(); if (this.off.procedural) this.shore.children.slice(1).forEach(m => m.visible = false); this.scene.add(this.sky.mesh, this.shore, this.water.mesh, this.surfer.group, this.spray); if (this.budget == null) this.budget = q.mp; this.w = 0; await pause(); if (this.c) this.setConditions(this.c, true);
   }
-  free() { if (!this.scene) return; for (const x of [this.water, this.surfer && { dispose: () => { this.surfer.body.geometry = new THREE.BufferGeometry(); this.surfer.dispose(); } }, this.light, this.air, this.sky, this.post, this.shore.userData]) x.dispose(); this.noise.n2.dispose(); this.noise.n3.dispose(); this.spray.geometry.dispose(); this.spray.material.dispose(); this.scene = null; }
+  free() { if (!this.scene) return; for (const x of [this.water, this.surfer && { dispose: () => { this.surfer.body.geometry = new THREE.BufferGeometry(); this.surfer.dispose(); } }, this.light, this.air, this.sky, this.post, this.shore.userData]) x.dispose(); this.noise.n2.dispose(); this.noise.n3.dispose(); this.spray.geometry.dispose(); this.spray.material.dispose(); { const b = this.spray.userData.uniforms.tBorn.value; if (b) b.dispose(); } if (this.sea && this.sea.brk) { this.sea.brk.dispose(); this.sea.tex.dispose(); this.sea.top.dispose(); } this.scene = null; }
   /** c: { t, faceFt, setFt, period, dir, windDir, mph, chopM, low, high, waterF } */
   setConditions(c, force) {
     if (this.off.clouds) c = Object.assign({}, c, { low: 0, high: 0 }); if (this.off.procedural) c = Object.assign({}, c, { mph: 0, chopM: 0 });
@@ -54,9 +54,9 @@ export class Engine {
   }
   /** rebuild the wave and the ride after a change of wave size, surfer or board, keeping the same moment of the movie */
   recast() {
-    if (!this.c) return; const c = this.c, ft = this.o.size === "set" ? c.setFt : c.faceFt, H = clamp(ft * 0.3048, 0.25, 6), off = (c.dir == null ? 0 : c.dir - FACING), old = this.movie && [this.movie.stage(this.t), this.movie.dur, this.t]; this.sea.set({ H, T: clamp(c.period || 10, 5, 22), peel: off >= 0 ? 1 : -1 });
+    if (!this.c) return; const c = this.c, ft = this.o.size === "set" ? c.setFt : c.faceFt, H = clamp(ft * 0.3048, 0.25, 6), old = this.movie && [this.movie.stage(this.t), this.movie.dur, this.t]; this.sea.set({ H, T: clamp(c.period || 10, 5, 22), info: Object.assign({ facing: FACING }, c.brk, { dir: c.dir, period: c.period, faceFt: ft / 1.2 }) });
     const b = this.o.board; if (this.bk !== [b.key, b.len, b.width].join()) { this.bk = [b.key, b.len, b.width].join(); this.surfer.setBoard(b.key, b.len, b.width); }
-    this.movie = new Movie(this.sea, this.surfer.shape, { heightIn: this.o.heightIn, board: b, goofy: this.o.goofy }); this.water.foam.wakeAt = t => this.movie.wake(t); if (old) { const s = old[0], ch = this.movie.chapters; this.t = clamp(old[2], ch[s][1], (ch[s + 1] ? ch[s + 1][1] : this.movie.dur) - 0.05); } this.jump = true;
+    this.movie = new Movie(this.sea, this.surfer.shape, { heightIn: this.o.heightIn, board: b, goofy: this.o.goofy }); this.water.foam.wakeAt = t => this.movie.wake(t); bornTable(this.spray, this.sea, this.movie); this.air.U.uMist.value = this.sea.plan.wall ? 0.45 : 1; /* a whole wall of whitewater would otherwise fog the view */ if (old) { const s = old[0], ch = this.movie.chapters; const a = ch[Math.min(s, ch.length - 1)], b = ch[s + 1]; this.t = clamp(old[2], a[1], (b ? b[1] : this.movie.dur) - 0.05); } this.jump = true;
   }
   set(k, v) { this.o[k] = v; if (["size", "heightIn", "goofy", "board"].includes(k)) this.recast(); if (k === "view") { this.yaw = this.pitch = 0; this.zoom = 1; } }
   seek(t, fast) { this.t = clamp(t, 0, this.movie.dur); this.jump = fast ? "fast" : true; }
@@ -68,11 +68,12 @@ export class Engine {
     const m = this.movie, j = this.rig.jw, k = m.k, cam = this.cam, asp = cam.aspect, wide = asp < 1 ? 1.32 : asp < 1.4 ? 1.12 : 1, avg = (a, b, n = 7) => { const s = V(0, 0, 0), p = V(); for (let i = 0; i < n; i++) s.add(m.spot(clamp(t + lerp(a, b, i / (n - 1)), 0, m.dur + 1.2), p)); return s.multiplyScalar(1 / n); }, ride = sm((t - m.tPop) / 1.2), H = this.sea.H, sp = this.sea.peel;
     let eye, yaw, pit, roll = 0, fov; const above = (p, h) => { const y = this.sea.height(p.x, p.z, t) + h, d = p.y - y, k = 0.4; if (d < k) p.y = y + (d < -k ? 0 : (d + k) * (d + k) / (4 * k)); return p; /* eases over the water instead of bumping into it */ };
     if (this.o.view === "eyes") {
-      const h = m.heading(t), g = m.look(t); yaw = h + g + this.yaw; pit = lerp(-0.03, -0.37, ride) - 0.09 * sm((t - m.tPad) / 0.8) * (1 - ride) + 0.02 * Math.sin(t * 1.7) * (1 - ride) + this.pitch; const f = V(Math.cos(yaw), 0, Math.sin(yaw)); eye = j.he.clone().addScaledVector(j.top.clone().sub(j.he).normalize(), 0.085 * k).addScaledVector(f, 0.085 * k); roll = m.at(m.ln, t) * 0.22; fov = lerp(64, 72, ride) * (asp < 1 ? 1.2 : 1); above(eye, 0.12);
+      const h = m.heading(t), g = m.look(t); yaw = h + g + this.yaw; const cl = m.close ? sm((t - m.tKick + 0.5) / 0.7) : 0; pit = lerp(lerp(-0.03, -0.37, ride), lerp(0.02, -0.24, sm((t - m.tHit - 0.9) / 1.0)), cl) - 0.09 * sm((t - m.tPad) / 0.8) * (1 - ride) + 0.02 * Math.sin(t * 1.7) * (1 - ride) + this.pitch; const f = V(Math.cos(yaw), 0, Math.sin(yaw)); eye = j.he.clone().addScaledVector(j.top.clone().sub(j.he).normalize(), 0.085 * k).addScaledVector(f, 0.085 * k); roll = m.at(m.ln, t) * 0.22; fov = lerp(64, 72, ride) * (asp < 1 ? 1.2 : 1); above(eye, 0.12);
     } else if (this.o.view === "behind") {
       let s = 0, c = 0; for (let i = 0; i < 11; i++) { const a = m.heading(clamp(t - 1.5 + i * 0.2, 0, m.dur + 1.2)); s += Math.sin(a); c += Math.cos(a); } if (Math.hypot(s, c) < 0.5) { s = 1; c = 0; } const h = lerp(Math.atan2(s, c), sp * 1.90, sm((t - m.tPop + 0.4) / 2.4) * (1 - 0.35 * sm((t - m.tKick) / 2))) + this.yaw, d = lerp(4.3, 4.4 + 0.45 * H, ride) * this.zoom * wide, p = avg(-0.35, 0.25), pp = 0.23 + this.pitch * -1; p.y += lerp(0.62, 0.92, ride) * k; eye = p.clone().add(V(-Math.cos(h) * Math.cos(pp) * d, Math.sin(pp) * d, -Math.sin(h) * Math.cos(pp) * d)); above(eye, 0.42); const v = p.addScaledVector(V(Math.cos(h), 0, Math.sin(h)), 0.8).sub(eye); yaw = Math.atan2(v.z, v.x); pit = Math.atan2(v.y, Math.hypot(v.x, v.z)); fov = 50;
     } else {
-      const p = avg(-0.8, 0.8, 9), a = lerp(0.42, 0.66, ride) * sp + this.yaw, d = (lerp(6.4, 8.4, sm((t - m.tPad) / 3.5)) + 1.75 * H) * this.zoom * wide, pp = 0.115 - this.pitch; p.y = lerp(p.y, 0.35 * H, 0.5) + 0.35; eye = p.clone().add(V(Math.cos(a) * Math.cos(pp) * d, Math.sin(pp) * d + 0.25, Math.sin(a) * Math.cos(pp) * d)); above(eye, 0.55); p.z -= sp * lerp(0.2, 1.25, ride) * Math.min(1.6, 0.6 + 0.4 * H); const v = p.sub(eye); yaw = Math.atan2(v.z, v.x); pit = Math.atan2(v.y, Math.hypot(v.x, v.z)); fov = 40;
+      const p = avg(-0.8, 0.8, 9), shut = m.close ? sm((t - m.tKick + 1.5) / 1.7) : 0, a = lerp(lerp(0.42, 0.66, ride), 0.30, shut) * sp + this.yaw; // in a close-out it pulls back and looks down the line, so the whole wall is seen falling
+       let d = (lerp(6.4, 8.4, sm((t - m.tPad) / 3.5)) + 1.75 * H) * this.zoom * wide; const pp = 0.115 - this.pitch; p.y = lerp(p.y, 0.35 * H, 0.5) + 0.35; d *= 1 + 0.55 * shut; eye = p.clone().add(V(Math.cos(a) * Math.cos(pp) * d, Math.sin(pp) * d + 0.25, Math.sin(a) * Math.cos(pp) * d)); above(eye, 0.55); p.z -= sp * lerp(lerp(0.2, 1.25, ride) * Math.min(1.6, 0.6 + 0.4 * H), -(1.6 + 1.1 * H) * Math.min(1, asp / 1.5), shut); const v = p.sub(eye); yaw = Math.atan2(v.z, v.x); pit = Math.atan2(v.y, Math.hypot(v.x, v.z)); fov = 40;
     }
     pit = clamp(pit, -1.45, 1.45); cam.fov = fov; cam.near = this.o.view === "eyes" ? 0.05 : 0.15; cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(eye.x + Math.cos(yaw) * Math.cos(pit), eye.y + Math.sin(pit), eye.z + Math.sin(yaw) * Math.cos(pit)); cam.rotateZ(roll); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   }
