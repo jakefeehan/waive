@@ -12,6 +12,7 @@ const HTML = `
   <canvas tabindex="0" role="img"></canvas>
   <svg class="w3d-mark" aria-hidden="true"><path/><g><rect rx="6" height="24"/><text></text></g><g><rect rx="6" height="24"/><text></text></g></svg>
   <div class="w3d-cap"><b></b><span></span></div>
+  <div class="w3d-wind" role="img" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5" fill="none" stroke="currentColor" stroke-opacity=".35"/><path d="M14 4.500l5.500 8h-3.700v10.500h-3.600v-10.500h-3.700z" fill="currentColor"/></svg><span><b></b><span></span></span></div>
   <button type="button" class="w3d-ic w3d-big" aria-label="Fill the screen" title="Fill the screen"></button>
   <button type="button" class="w3d-reset" hidden>Look ahead again</button>
   <div class="w3d-msg"><p>Building your wave…</p><button type="button" hidden>Try again</button></div>
@@ -38,7 +39,7 @@ const HTML = `
 </details>`;
 
 export async function mount(box, api) {
-  box.innerHTML = HTML; const q = s => box.querySelector(s), stage = q(".w3d-stage"), msg = q(".w3d-msg"), msgP = q(".w3d-msg p"), msgB = q(".w3d-msg button"), range = q("input"), chap = q(".w3d-chap"), play = q(".w3d-play"), mark = q(".w3d-mark"), reset = q(".w3d-reset"), bigB = q(".w3d-big"), slowB = q(".w3d-slow");
+  box.innerHTML = HTML; const q = s => box.querySelector(s), stage = q(".w3d-stage"), msg = q(".w3d-msg"), msgP = q(".w3d-msg p"), msgB = q(".w3d-msg button"), range = q("input"), chap = q(".w3d-chap"), play = q(".w3d-play"), mark = q(".w3d-mark"), reset = q(".w3d-reset"), windEl = q(".w3d-wind"), windA = q(".w3d-wind path"), bigB = q(".w3d-big"), slowB = q(".w3d-slow");
   let cv = q("canvas"), e = null, raf = 0, last = 0, seen = true, dirty = true, dead = false, scrub = false, full = false, times = [], slow = false, settled = 0;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let playing = !calm;
   const st = { view: "side", size: "set" }; { const v = api.load("waive.view3d"); if (VIEWS.some(x => x[0] === v)) st.view = v; }
@@ -66,7 +67,7 @@ export async function mount(box, api) {
   function look(dx, dy) { if (!e) return; const s = (st.view === "eyes" ? 1.5 : 3) / Math.max(320, stage.clientWidth); e.yaw -= dx * s; e.pitch = st.view === "eyes" ? clamp(e.pitch + dy * s, -0.9, 0.9) : clamp(e.pitch - dy * s, -1.1, 0.2); reset.hidden = false; poke(); }
   const poke = () => { dirty = true; kick(); }, kick = () => { if (!raf && e && !dead && seen && !document.hidden && (playing || dirty)) { last = 0; raf = requestAnimationFrame(tick); } };
   function fit() { const r = stage.getBoundingClientRect(); if (r.width < 10 || !e) return; e.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 2)); }
-  function draw(dt) { if (dt) { e.t += dt; if (e.t >= e.movie.dur) e.seek(0); } e.frame(dt); if (!scrub) range.value = e.t / e.movie.dur; const s = e.movie.stage(e.t); if (s !== draw.s) { draw.s = s; chap.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", i === s)); range.setAttribute("aria-valuetext", e.movie.chapters[s][0]); } marker(); }
+  function draw(dt) { if (dt) { e.t += dt; if (e.t >= e.movie.dur) e.seek(0); } e.frame(dt); if (!scrub) range.value = e.t / e.movie.dur; const s = e.movie.stage(e.t); if (s !== draw.s) { draw.s = s; chap.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", i === s)); range.setAttribute("aria-valuetext", e.movie.chapters[s][0]); } marker(); wind(); }
   function tick(now) {
     raf = 0; if (!e || dead || !seen || document.hidden) return; const ms = last ? now - last : 16.7; last = now; dirty = false; draw(playing ? Math.min(ms, 60) / 1000 * (slow ? 0.35 : 1) : 0); if (playing && !scrub) pace(ms); if (playing) raf = requestAnimationFrame(tick);
   }
@@ -85,6 +86,15 @@ export async function mount(box, api) {
     if (![a, b, c, d].every(v => v[2])) { mark.style.display = "none"; return; } const f = v => v.toFixed(1), bar = (u, v) => `M${f(u[0])} ${f(u[1])}L${f(v[0])} ${f(v[1])}M${f(v[0] - 7)} ${f(v[1])}h14`; mark.firstElementChild.setAttribute("d", bar(a, b) + bar(c, d) + `M${f(a[0])} ${f(a[1])}L${f(c[0])} ${f(c[1])}`);
     [[b, `Wave ${(S.H / FT).toFixed(1)} ft`], [d, `You ${api.fmtIn(api.height())}`]].forEach(([at, t], i) => { const g = mark.children[i + 1], tx = g.children[1]; if (tx.textContent !== t) { tx.textContent = t; g.w = tx.getComputedTextLength() + 16; g.children[0].setAttribute("width", g.w); } const x = a[0] < e.project(p).x * W ? at[0] - g.w + 14 : at[0] - 14, y = i ? Math.max(a[1], c[1]) + 9 : at[1] - 32; g.setAttribute("transform", `translate(${f(clamp(x, 6, W - g.w - 6))} ${f(y)})`); });
   }
+  // the wind arrow points where the wind is blowing to, as if laid flat on the water: up is away from you, down is toward you. It turns as the view turns.
+  function wind() {
+    const w = C.wind; if (!w || !w.from) return; const m = e.cam.matrixWorld.elements, to = (C.windDir + 180 - 70) * Math.PI / 180, a = Math.round((to - Math.atan2(-m[10], -m[8])) * 180 / Math.PI); // +x is toward the beach (70 degrees), +z is south
+    if (a !== wind.a) { wind.a = a; windA.setAttribute("transform", `rotate(${a} 14 14)`); }
+  }
+  function windWords() {
+    const w = C.wind; windEl.hidden = !w; if (!w) return; windA.style.display = w.from ? "" : "none"; const top = w.mph < 1 ? "No wind" : `${w.mph} mph${w.from ? " from " + w.from : ""}`, low = w.kind; windEl.querySelector("b").textContent = top; const s = windEl.querySelector("span span"); s.textContent = low; s.hidden = !low;
+    windEl.setAttribute("aria-label", w.mph < 1 ? "No wind" : `Wind ${w.mph} miles an hour${w.from ? " from the " + w.from : ""}${low ? ", " + low.toLowerCase() : ""}`);
+  }
   const note = t => { const n = q(".w3d-note"); n.hidden = !t; n.textContent = t || ""; };
   function seg(sel, items, cur, fn) { const el = q(sel); el.innerHTML = items.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${l}</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => fn(b.dataset.k)); }
   function chapters() { const m = e.movie; chap.innerHTML = m.chapters.map((c, i) => `<button type="button" style="flex:${((m.chapters[i + 1] ? m.chapters[i + 1][1] : m.dur) - c[1]).toFixed(2)} 1 0">${c[0]}</button>`).join(""); draw.s = -1; chap.querySelectorAll("button").forEach((b, i) => b.onclick = () => { e.seek(e.movie.chapters[i][1] + 0.02); poke(); }); }
@@ -96,6 +106,7 @@ export async function mount(box, api) {
     const who = B.skill === "intermediate" ? `your ${B.name}` : `${B.skill === "advanced" ? "an" : "a"} ${B.skill} surfer on a ${B.name}`; return `${b.quality >= 7 ? "Good" : "Decent"} wave, but ${why ? `${why} for ${who}` : `not the best match for ${who}`}.`;
   }
   function paint() {
+    windWords();
     const ft = st.size === "set" ? C.setFt : C.faceFt, f = x => x.toFixed(1), r = ft * 12 / api.height();
     seg(".w3d-views", VIEWS, st.view, k => { st.view = k; api.save("waive.view3d", k); if (e) e.set("view", k); reset.hidden = true; paint(); poke(); });
     seg(".w3d-sizes", [["typical", `Typical ${f(C.faceFt)} ft`], ["set", `Set wave ${f(C.setFt)} ft`]], st.size, k => { st.size = k; if (e) { e.set("size", k); chapters(); } paint(); poke(); });

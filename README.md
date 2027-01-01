@@ -21,6 +21,7 @@ The Today tab has a 3D wave for Tourmaline, drawn at the size in the forecast. T
 - To compare with a feature off, add `?w3doff=` and any of `rays,poly,pbr,gi,procedural,clouds,fluid,air` to the address.
 - `surfer.bin` is our own model, made by `scripts/wave3d/make-surfer.mjs`. The only outside code is three.js (MIT license, in `wave3d/vendor/`).
 - `break.js` decides when each part of the wave breaks: which way it peels, how fast, where the fast sections are, and whether it closes out. To test it, add `?w3dq=` and a rating from 0 to 10 to the address, and `?w3dside=left` or `right`.
+- The wind arrow in the corner points the way the wind is blowing across the scene (up is away from you) and turns with the view. It uses the same wind as the rest of the page: for the current hour that is the Scripps Pier gauge when it has a recent reading, otherwise the forecast.
 - It needs a web server to run (opening `index.html` as a file won't load it).
 
 ### How the wave breaks, and why
